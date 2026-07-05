@@ -1,0 +1,505 @@
+<?php
+session_start();
+if (isset($_SESSION['kullanici_id'])) {
+    header('Location: /Fifo_Sist_V2/index.php'); exit;
+}
+include 'baglan.php';
+
+$mesaj = '';
+$hata  = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $ad_soyad  = trim($_POST['ad_soyad']  ?? '');
+    $firma_adi = trim($_POST['firma_adi'] ?? '');
+    $vergi_no  = trim($_POST['vergi_no']  ?? '');
+    $email     = trim($_POST['email']     ?? '');
+    $telefon   = trim($_POST['telefon']   ?? '');
+    $notlar    = trim($_POST['notlar']    ?? '');
+
+    if (empty($ad_soyad) || empty($firma_adi) || empty($email)) {
+        $hata = 'Ad Soyad, Firma Adı ve E-posta zorunludur.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $hata = 'Geçerli bir e-posta adresi girin.';
+    } else {
+        // Aynı e-posta ile beklemede talep var mı?
+        $k = $conn->prepare("SELECT id FROM tb_demo_talepler WHERE email=? AND durum='beklemede' LIMIT 1");
+        $k->bind_param("s",$email); $k->execute();
+        if ($k->get_result()->num_rows > 0) {
+            $hata = 'Bu e-posta ile zaten beklemede bir talebiniz var.';
+        } else {
+            $s = $conn->prepare("INSERT INTO tb_demo_talepler (ad_soyad,firma_adi,vergi_no,email,telefon,notlar) VALUES (?,?,?,?,?,?)");
+            $s->bind_param("ssssss",$ad_soyad,$firma_adi,$vergi_no,$email,$telefon,$notlar);
+            if ($s->execute()) {
+                $mesaj = 'Talebiniz alındı! En kısa sürede size dönüş yapılacaktır.';
+            } else {
+                $hata = 'Bir hata oluştu, lütfen tekrar deneyin.';
+            }
+        }
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Talep — Zumeris</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:Helvetica,Arial,sans-serif;background:#f5f0eb;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;}
+.wrap{width:420px;}
+.logo-kutu{background:#7f1d1d;border-radius:14px 14px 0 0;padding:28px 32px 22px;text-align:center;}
+.logo-adi{font-size:26px;font-weight:800;letter-spacing:5px;color:#fef3c7;}
+.logo-altyazi{font-size:9px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:rgba(254,243,199,0.5);margin-top:4px;}
+.form-kutu{background:#fff;border-radius:0 0 14px 14px;padding:28px 32px 32px;box-shadow:0 10px 40px rgba(127,29,29,0.12);}
+.baslik{font-size:16px;font-weight:800;color:#7f1d1d;margin-bottom:4px;}
+.aciklama{font-size:12px;color:#78716c;margin-bottom:20px;line-height:1.5;}
+.alan{margin-bottom:14px;}
+.alan label{font-size:10px;font-weight:800;color:#7f1d1d;text-transform:uppercase;letter-spacing:1.5px;display:block;margin-bottom:4px;}
+.alan input,.alan textarea{width:100%;padding:9px 12px;border:1.5px solid #e7d5c8;border-radius:8px;font-size:13px;color:#1c1917;font-family:Helvetica,Arial,sans-serif;background:#fdf8f4;}
+.alan input:focus,.alan textarea:focus{outline:none;border-color:#7f1d1d;background:#fff;}
+.alan textarea{resize:vertical;min-height:70px;}
+.btn{width:100%;padding:12px;background:#7f1d1d;color:#fef3c7;border:none;border-radius:8px;font-size:14px;font-weight:800;letter-spacing:1px;cursor:pointer;font-family:Helvetica,Arial,sans-serif;margin-top:4px;}
+.btn:hover{background:#991b1b;}
+.hata{background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600;color:#991b1b;margin-bottom:14px;}
+.basari{background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:16px 14px;font-size:13px;font-weight:600;color:#14532d;text-align:center;}
+.alt-link{text-align:center;margin-top:18px;font-size:12px;color:#78716c;}
+.alt-link a{color:#7f1d1d;font-weight:700;text-decoration:none;}
+.zorunlu{color:#dc2626;}
+</style>
+</head>
+<body>
+<div class="wrap">
+    <div class="logo-kutu">
+        <div class="logo-adi">ZUMERIS</div>
+        <div class="logo-altyazi">Stok & Muhasebe Yönetimi</div>
+    </div>
+    <div class="form-kutu">
+        <div class="baslik">🚀 Demo Talep Formu</div>
+        <div class="aciklama">Sistemi ücretsiz denemek için bilgilerinizi doldurun. En kısa sürede sizinle iletişime geçeceğiz.</div>
+
+        <?php if($hata): ?>
+        <div class="hata">⚠️ <?= htmlspecialchars($hata) ?></div>
+        <?php endif; ?>
+
+        <?php if($mesaj): ?>
+        <div class="basari">
+            ✅ <?= htmlspecialchars($mesaj) ?><br>
+            <a href="/Fifo_Sist_V2/login.php" style="color:#14532d;font-size:12px;margin-top:8px;display:inline-block;">← Giriş sayfasına dön</a>
+        </div>
+        <?php else: ?>
+        <form method="post">
+            <div class="alan">
+                <label>Ad Soyad <span class="zorunlu">*</span></label>
+                <input type="text" name="ad_soyad" value="<?= htmlspecialchars($_POST['ad_soyad']??'') ?>" placeholder="Adınız ve soyadınız">
+            </div>
+            <div class="alan">
+                <label>Firma Adı <span class="zorunlu">*</span></label>
+                <input type="text" name="firma_adi" value="<?= htmlspecialchars($_POST['firma_adi']??'') ?>" placeholder="Şirket veya işletme adı">
+            </div>
+            <div class="alan">
+                <label>Vergi No <span style="font-weight:400;color:var(--text2);">(isteğe bağlı)</span></label>
+                <input type="text" name="vergi_no" value="<?= htmlspecialchars($_POST['vergi_no']??'') ?>" placeholder="Vergi numarası">
+            </div>
+            <div class="alan">
+                <label>E-posta <span class="zorunlu">*</span></label>
+                <input type="email" name="email" value="<?= htmlspecialchars($_POST['email']??'') ?>" placeholder="ornek@email.com">
+            </div>
+            <div class="alan">
+                <label>Telefon</label>
+                <input type="text" name="telefon" id="telefon" value="<?= htmlspecialchars($_POST['telefon']??'') ?>" placeholder="0(5xx) xxx xx xx" maxlength="16" autocomplete="tel">
+            </div>
+            <div class="alan">
+                <label>Notlar</label>
+                <textarea name="notlar" placeholder="Kullanmak istediğiniz özellikler, sektörünüz..."><?= htmlspecialchars($_POST['notlar']??'') ?></textarea>
+            </div>
+            <button type="submit" class="btn">📩 DEMO TALEP ET</button>
+        </form>
+        <?php endif; ?>
+
+        <div class="alt-link">
+            Hesabınız var mı? <a href="/Fifo_Sist_V2/login.php">Giriş Yap</a>
+        </div>
+    </div>
+    <div style="text-align:center;font-size:11px;color:#a8a29e;margin-top:14px;"><?= date('d.m.Y') ?> — Zumeris v2.0</div>
+</div>
+<script>
+const tel = document.getElementById('telefon');
+if (tel) {
+    tel.addEventListener('input', function() {
+        let v = this.value.replace(/\D/g,'');
+        if (v.length > 11) v = v.slice(0,11);
+        let f = '';
+        if      (v.length === 0) f = '';
+        else if (v.length <= 1)  f = v;
+        else if (v.length <= 4)  f = v[0]+'('+v.slice(1);
+        else if (v.length <= 7)  f = v[0]+'('+v.slice(1,4)+') '+v.slice(4);
+        else if (v.length <= 9)  f = v[0]+'('+v.slice(1,4)+') '+v.slice(4,7)+' '+v.slice(7);
+        else                     f = v[0]+'('+v.slice(1,4)+') '+v.slice(4,7)+' '+v.slice(7,9)+' '+v.slice(9);
+        this.value = f;
+    });
+    tel.addEventListener('keydown', function(e) {
+        if (e.key === 'Backspace') {
+            const v = this.value;
+            if (v.endsWith(' ') || v.endsWith(')') || v.endsWith('(')) {
+                e.preventDefault();
+                this.value = v.slice(0,-1);
+            }
+        }
+    });
+}
+</script>
+</body>
+</html>
+
+
+<?php
+ob_start();
+include "../session_kontrol.php";
+include "../baglan.php";
+require_once "../lib/fonksiyonlar.php";
+
+// Sadece sistem sahibi (firma_id=1) erişebilir
+if ($FIRMA_ID != 1) {
+    http_response_code(403);
+    die("Bu sayfaya erişim yetkiniz yok.");
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['islem'])) {
+    ob_end_clean();
+    header('Content-Type: application/json; charset=utf-8');
+    csrf_dogrula();
+    $islem = $_POST['islem'];
+    $id    = intval($_POST['id'] ?? 0);
+
+    if ($islem === 'onayla') {
+        $kullanici_adi = trim($_POST['kullanici_adi'] ?? '');
+        $sifre         = trim($_POST['sifre']         ?? '');
+        $paket         = $_POST['paket']              ?? 'demo';
+        if (empty($kullanici_adi) || empty($sifre)) { echo json_encode(['hata'=>'Kullanıcı adı ve şifre zorunlu']); exit; }
+        $k = $conn->prepare("SELECT id FROM users WHERE kullanici_adi=?");
+        $k->bind_param("s",$kullanici_adi); $k->execute();
+        if ($k->get_result()->num_rows > 0) { echo json_encode(['hata'=>'Bu kullanıcı adı zaten alınmış']); exit; }
+        $t = $conn->prepare("SELECT * FROM tb_demo_talepler WHERE id=? LIMIT 1");
+        $t->bind_param("i",$id); $t->execute();
+        $talep = $t->get_result()->fetch_assoc();
+        if (!$talep) { echo json_encode(['hata'=>'Talep bulunamadı']); exit; }
+        $conn->begin_transaction();
+        try {
+            // 1. Yeni firma oluştur
+            $f = $conn->prepare("INSERT INTO tb_firmalar (firma_adi,vergi_no,email,telefon,durum,kayit_tarihi,demo_talep_id) VALUES (?,?,?,?,'aktif',NOW(),?)");
+            $vergi_no_v = !empty($talep['vergi_no']) ? $talep['vergi_no'] : null;
+            $f->bind_param("ssssi",$talep['firma_adi'],$vergi_no_v,$talep['email'],$talep['telefon'],$id);
+            if (!$f->execute()) throw new Exception("Firma oluşturma: ".$conn->error);
+            $firma_id = $conn->insert_id;
+
+            // 2. Kullanıcıyı bu firmaya bağlı olarak oluştur
+            $hash = password_hash($sifre, PASSWORD_DEFAULT);
+            $u = $conn->prepare("INSERT INTO users (firma_id,kullanici_adi,sifre,rol,aktif_mi,paket,created_at) VALUES (?,?,?,'admin',1,?,NOW())");
+            $u->bind_param("isss",$firma_id,$kullanici_adi,$hash,$paket);
+            if (!$u->execute()) throw new Exception("Kullanıcı oluşturma: ".$conn->error);
+            $user_id = $conn->insert_id;
+
+            // 3. Talebi güncelle
+            $g = $conn->prepare("UPDATE tb_demo_talepler SET durum='onaylandi',kullanici_id=?,islem_tarihi=NOW() WHERE id=?");
+            $g->bind_param("ii",$user_id,$id);
+            if (!$g->execute()) throw new Exception("Talep güncelleme: ".$conn->error);
+
+            $conn->commit();
+            echo json_encode(['basari'=>"'{$talep['firma_adi']}' firması ve '{$kullanici_adi}' kullanıcısı oluşturuldu (admin yetkili)."]);
+        } catch(Throwable $e) { $conn->rollback(); echo json_encode(['hata'=>$e->getMessage()]); }
+        exit;
+    }
+
+    if ($islem === 'reddet') {
+        $not           = trim($_POST['not']           ?? '');
+        $kullanici_adi = trim($_POST['kullanici_adi'] ?? '');
+        $sifre         = trim($_POST['sifre']         ?? '');
+
+        // Talep bilgisini al
+        $t = $conn->prepare("SELECT * FROM tb_demo_talepler WHERE id=? LIMIT 1");
+        $t->bind_param("i",$id); $t->execute();
+        $talep = $t->get_result()->fetch_assoc();
+        if (!$talep) { echo json_encode(['hata'=>'Talep bulunamadı']); exit; }
+
+        $conn->begin_transaction();
+        try {
+            $user_id = null;
+            // Kullanıcı adı ve şifre verilmişse askıda firma + kullanıcı oluştur
+            if (!empty($kullanici_adi) && !empty($sifre)) {
+                $k = $conn->prepare("SELECT id FROM users WHERE kullanici_adi=?");
+                $k->bind_param("s",$kullanici_adi); $k->execute();
+                if ($k->get_result()->num_rows > 0) {
+                    throw new Exception('Bu kullanıcı adı zaten alınmış');
+                }
+                // Firma da askıda (pasif) oluşturulur
+                $f = $conn->prepare("INSERT INTO tb_firmalar (firma_adi,vergi_no,email,telefon,durum,kayit_tarihi,demo_talep_id) VALUES (?,?,?,?,'pasif',NOW(),?)");
+                $vergi_no_v2 = !empty($talep['vergi_no']) ? $talep['vergi_no'] : null;
+                $f->bind_param("ssssi",$talep['firma_adi'],$vergi_no_v2,$talep['email'],$talep['telefon'],$id);
+                if (!$f->execute()) throw new Exception("Firma oluşturma: ".$conn->error);
+                $firma_id = $conn->insert_id;
+
+                $hash = password_hash($sifre, PASSWORD_DEFAULT);
+                $u = $conn->prepare("INSERT INTO users (firma_id,kullanici_adi,sifre,rol,aktif_mi,paket,created_at) VALUES (?,?,?,'admin',0,'demo',NOW())");
+                $u->bind_param("iss",$firma_id,$kullanici_adi,$hash);
+                if (!$u->execute()) throw new Exception($conn->error);
+                $user_id = $conn->insert_id;
+            }
+
+            $g = $conn->prepare("UPDATE tb_demo_talepler SET durum='reddedildi',kullanici_id=?,islem_tarihi=NOW(),islem_notu=? WHERE id=?");
+            $g->bind_param("isi",$user_id,$not,$id);
+            if (!$g->execute()) throw new Exception($conn->error);
+
+            $conn->commit();
+            $mesaj = $user_id
+                ? 'Talep reddedildi. Kullanıcı askıya alındı (aktif_mi=0). İstediğinizde aktif edebilirsiniz.'
+                : 'Talep reddedildi.';
+            echo json_encode(['basari'=>$mesaj]);
+        } catch(Throwable $e) {
+            $conn->rollback();
+            echo json_encode(['hata'=>$e->getMessage()]);
+        }
+        exit;
+    }
+
+    if ($islem === 'sil') {
+        $g = $conn->prepare("DELETE FROM tb_demo_talepler WHERE id=?");
+        $g->bind_param("i",$id);
+        echo $g->execute() ? json_encode(['basari'=>'Talep silindi.']) : json_encode(['hata'=>$conn->error]);
+        exit;
+    }
+    echo json_encode(['hata'=>'Geçersiz işlem']); exit;
+}
+
+$durum_f = $_GET['durum'] ?? 'beklemede';
+$gecerli_durumlar = ['beklemede','onaylandi','reddedildi','tumu'];
+if (!in_array($durum_f, $gecerli_durumlar)) $durum_f = 'beklemede';
+$where = $durum_f !== 'tumu' ? "WHERE durum=?" : '';
+if ($where) {
+    $stmt = $conn->prepare("SELECT * FROM tb_demo_talepler $where ORDER BY olusturma DESC");
+    $stmt->bind_param("s", $durum_f);
+    $stmt->execute();
+    $talepler = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+} else {
+    $talepler = $conn->query("SELECT * FROM tb_demo_talepler ORDER BY olusturma DESC")->fetch_all(MYSQLI_ASSOC);
+}
+$sayilar  = $conn->query("SELECT durum,COUNT(*) as n FROM tb_demo_talepler GROUP BY durum")->fetch_all(MYSQLI_ASSOC);
+$cnt = ['beklemede'=>0,'onaylandi'=>0,'reddedildi'=>0,'tumu'=>0];
+foreach ($sayilar as $s) { $cnt[$s['durum']] = $s['n']; $cnt['tumu'] += $s['n']; }
+
+include "../header.php";
+?>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><title>Demo Talepler</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:Helvetica,Arial,sans-serif;background:#fdf8f4;padding:16px;}
+:root{--bordo:#7f1d1d;--krem2:#f5ece3;--border:#e7d5c8;--text:#1c1917;--text2:#78716c;}
+.baslik{background:var(--bordo);color:#fef3c7;padding:10px 18px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.tab-bar{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+.tab{padding:7px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid var(--border);background:#fff;color:var(--text2);text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
+.tab.aktif{background:var(--bordo);color:#fef3c7;border-color:var(--bordo);}
+.badge-n{background:var(--krem2);color:var(--bordo);border-radius:10px;padding:1px 7px;font-size:11px;}
+.tab.aktif .badge-n{background:rgba(255,255,255,0.2);color:#fef3c7;}
+.kart{background:#fff;border:1px solid var(--border);border-radius:10px;margin-bottom:10px;padding:16px 18px;}
+.kart:hover{border-color:#c4a882;}
+.kart-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+.kart-adi{font-size:15px;font-weight:800;color:var(--bordo);}
+.kart-firma{font-size:12px;color:var(--text2);margin-top:2px;}
+.kart-bilgi{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin-bottom:10px;}
+.kart-notlar{font-size:12px;color:var(--text);background:var(--krem2);border-radius:6px;padding:8px 10px;margin-bottom:10px;font-style:italic;}
+.kart-butonlar{display:flex;gap:6px;flex-wrap:wrap;}
+.btn{padding:7px 14px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;border:none;font-family:Helvetica,Arial,sans-serif;display:inline-flex;align-items:center;gap:4px;}
+.btn-yesil{background:#15803d;color:#fff;} .btn-kirmizi{background:#dc2626;color:#fff;}
+.btn-gri{background:var(--krem2);color:var(--text2);border:1px solid var(--border);}
+.durum-badge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:10px;}
+.d-beklemede{background:#fef3c7;color:#92400e;} .d-onaylandi{background:#dcfce7;color:#14532d;} .d-reddedildi{background:#fee2e2;color:#991b1b;}
+.bos{background:#fff;border:1px solid var(--border);border-radius:10px;padding:40px;text-align:center;color:var(--text2);}
+.modal-bg{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:999;display:none;align-items:center;justify-content:center;}
+.modal-bg.acik{display:flex;}
+.modal{background:#fff;border-radius:12px;width:400px;border-top:4px solid var(--bordo);}
+.modal-head{padding:14px 18px;border-bottom:1px solid var(--krem2);display:flex;justify-content:space-between;align-items:center;}
+.modal-body{padding:18px;}
+.alan label{font-size:10px;font-weight:800;color:var(--bordo);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:4px;}
+.alan input,.alan select{width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:7px;font-size:13px;font-family:Helvetica,Arial,sans-serif;background:#fdf8f4;margin-bottom:10px;}
+.mesaj{padding:10px 14px;border-radius:8px;font-size:13px;font-weight:600;margin-bottom:12px;display:none;}
+.mesaj.basari{background:#dcfce7;color:#14532d;} .mesaj.hata{background:#fee2e2;color:#991b1b;}
+</style>
+</head>
+<body>
+<?= csrf_input() ?>
+<div id="mesaj" class="mesaj"></div>
+<div class="baslik">
+    <div>
+        <div style="font-size:9px;opacity:0.5;letter-spacing:2px;text-transform:uppercase;margin-bottom:1px;">Zumeris</div>
+        <h2 style="font-size:15px;font-weight:800;">Demo Talepler</h2>
+    </div>
+    <div style="font-size:12px;opacity:0.7;"><?= date('d.m.Y H:i') ?></div>
+</div>
+<div class="tab-bar">
+<?php
+$tabs=[
+    'beklemede'  =>['⏳ Beklemede','beklemede'],
+    'onaylandi'  =>['✅ Onaylananlar','onaylandi'],
+    'reddedildi' =>['❌ Reddedilenler','reddedildi'],
+    'tumu'       =>['📋 Tümü','tumu'],
+];
+foreach($tabs as $key=>[$lbl,$val]):
+?>
+<a href="?durum=<?=$key?>" class="tab <?=$durum_f===$key?'aktif':''?>">
+    <?=$lbl?> <span class="badge-n"><?=$cnt[$key]?></span>
+</a>
+<?php endforeach;?>
+</div>
+<?php if(empty($talepler)):?>
+<div class="bos"><div style="font-size:28px;margin-bottom:8px;">📭</div><div style="font-size:14px;font-weight:700;">Kayıt bulunamadı</div></div>
+<?php else:?>
+<?php foreach($talepler as $t):?>
+<div class="kart" id="kart_<?=$t['id']?>">
+    <div class="kart-head">
+        <div>
+            <div class="kart-adi"><?=htmlspecialchars($t['ad_soyad'])?></div>
+            <div class="kart-firma">🏢 <?=htmlspecialchars($t['firma_adi'])?></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <span class="durum-badge d-<?=$t['durum']?>">
+                <?=$t['durum']==='beklemede'?'⏳ Beklemede':($t['durum']==='onaylandi'?'✅ Onaylı':'❌ Reddedildi')?>
+            </span>
+        </div>
+    </div>
+    <div class="kart-bilgi">
+        <span>📧 <?=htmlspecialchars($t['email'])?></span>
+        <?php if($t['telefon']):?><span>📞 <?=htmlspecialchars($t['telefon'])?></span><?php endif;?>
+        <span>🕐 <?=date('d.m.Y H:i',strtotime($t['olusturma']))?></span>
+        <?php if($t['islem_tarihi']):?><span>✔ <?=date('d.m.Y H:i',strtotime($t['islem_tarihi']))?></span><?php endif;?>
+    </div>
+    <?php if(!empty($t['notlar'])):?>
+    <div class="kart-notlar">💬 <?=htmlspecialchars($t['notlar'])?></div>
+    <?php endif;?>
+    <?php if(!empty($t['islem_notu'])):?>
+    <div style="font-size:11px;color:#dc2626;margin-bottom:8px;">Ret notu: <?=htmlspecialchars($t['islem_notu'])?></div>
+    <?php endif;?>
+    <div class="kart-butonlar">
+        <?php if($t['durum']==='beklemede'):?>
+        <button onclick="onaylaAc(<?=$t['id']?>,'<?=htmlspecialchars($t['ad_soyad'])?>','<?=htmlspecialchars($t['email'])?>')" class="btn btn-yesil">✅ Onayla & Kullanıcı Oluştur</button>
+        <button onclick="reddetAc(<?=$t['id']?>,'<?=htmlspecialchars($t['ad_soyad'])?>','<?=htmlspecialchars($t['email'])?>')" class="btn btn-kirmizi">⏸ Reddet / Askıya Al</button>
+        <?php elseif($t['durum']==='reddedildi'):?>
+        <button onclick="onaylaAc(<?=$t['id']?>,'<?=htmlspecialchars($t['ad_soyad'])?>','<?=htmlspecialchars($t['email'])?>')" class="btn btn-yesil">✅ Tekrar Onayla</button>
+        <button onclick="silTalep(<?=$t['id']?>)" class="btn btn-gri">🗑️ Sil</button>
+        <?php elseif($t['durum']==='onaylandi'):?>
+        <button onclick="silTalep(<?=$t['id']?>)" class="btn btn-gri">🗑️ Sil</button>
+        <?php endif;?>
+    </div>
+</div>
+<?php endforeach;?>
+<?php endif;?>
+
+<!-- ONAYLA MODALI -->
+<div class="modal-bg" id="onay_modal">
+    <div class="modal">
+        <div class="modal-head">
+            <span style="font-size:14px;font-weight:800;color:var(--bordo);">✅ Onayla & Kullanıcı Oluştur</span>
+            <button onclick="mk('onay_modal')" style="background:none;border:none;font-size:20px;cursor:pointer;">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="onay_kisi" style="font-size:13px;font-weight:700;color:var(--text2);margin-bottom:14px;"></div>
+            <input type="hidden" id="onay_id">
+            <div class="alan"><label>Kullanıcı Adı</label><input type="text" id="onay_kadi"></div>
+            <div class="alan"><label>Şifre</label><input type="password" id="onay_sifre" placeholder="Geçici şifre"></div>
+            <div class="alan"><label>Paket</label>
+                <select id="onay_paket">
+                    <option value="demo">Demo</option>
+                    <option value="standart">Standart</option>
+                    <option value="pro">Pro</option>
+                </select>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button class="btn btn-gri" onclick="mk('onay_modal')">İptal</button>
+                <button class="btn btn-yesil" onclick="onayKaydet()">✅ Onayla</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- REDDET MODALI -->
+<div class="modal-bg" id="ret_modal">
+    <div class="modal">
+        <div class="modal-head">
+            <span style="font-size:14px;font-weight:800;color:var(--bordo);">⏸ Talebi Reddet / Askıya Al</span>
+            <button onclick="mk('ret_modal')" style="background:none;border:none;font-size:20px;cursor:pointer;">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="ret_kisi" style="font-size:13px;font-weight:700;color:var(--text2);margin-bottom:12px;"></div>
+            <input type="hidden" id="ret_id">
+            <div style="background:#fef3c7;border-radius:8px;padding:10px 12px;font-size:11px;color:#92400e;margin-bottom:12px;">
+                💡 Kullanıcı adı ve şifre girerseniz kullanıcı <strong>askıya alınmış</strong> olarak oluşturulur. Sonradan aktif edebilirsiniz.
+            </div>
+            <div class="alan"><label>Kullanıcı Adı (isteğe bağlı)</label><input type="text" id="ret_kadi" placeholder="Boş bırakırsanız kullanıcı oluşturulmaz"></div>
+            <div class="alan"><label>Şifre (isteğe bağlı)</label><input type="password" id="ret_sifre" placeholder="Geçici şifre"></div>
+            <div class="alan"><label>Red Notu</label><input type="text" id="ret_not" placeholder="Neden reddediliyor?"></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button class="btn btn-gri" onclick="mk('ret_modal')">İptal</button>
+                <button class="btn btn-kirmizi" onclick="retKaydet()">⏸ Reddet & Askıya Al</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const csrf = document.querySelector('input[name="csrf_token"]')?.value || '';
+function mesajGoster(m,ok){const el=document.getElementById('mesaj');el.textContent=(ok?'✅ ':'❌ ')+m;el.className='mesaj '+(ok?'basari':'hata');el.style.display='block';if(ok)setTimeout(()=>el.style.display='none',3000);window.scrollTo(0,0);}
+function post(data){if(!data.csrf_token) data.csrf_token=csrf;return fetch('',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(data)}).then(r=>r.json());}
+function mk(id){document.getElementById(id).classList.remove('acik');}
+function ma(id){document.getElementById(id).classList.add('acik');}
+
+function onaylaAc(id,adi,email){
+    document.getElementById('onay_id').value=id;
+    document.getElementById('onay_kisi').textContent='👤 '+adi+' — '+email;
+    document.getElementById('onay_kadi').value=email.split('@')[0].replace(/[^a-z0-9_]/gi,'_').toLowerCase();
+    document.getElementById('onay_sifre').value='';
+    ma('onay_modal');
+}
+function onayKaydet(){
+    const id=document.getElementById('onay_id').value;
+    const kadi=document.getElementById('onay_kadi').value.trim();
+    const sifre=document.getElementById('onay_sifre').value;
+    const paket=document.getElementById('onay_paket').value;
+    if(!kadi||!sifre){mesajGoster('Kullanıcı adı ve şifre zorunlu',false);return;}
+    post({islem:'onayla',id,kullanici_adi:kadi,sifre,paket}).then(r=>{
+        if(r.hata){mesajGoster(r.hata,false);return;}
+        mesajGoster(r.basari,true);mk('onay_modal');setTimeout(()=>location.reload(),1500);
+    });
+}
+function reddetAc(id,adi,email){
+    document.getElementById('ret_id').value=id;
+    document.getElementById('ret_kisi').textContent='👤 '+adi+' — '+email;
+    document.getElementById('ret_kadi').value=email.split('@')[0].replace(/[^a-z0-9_]/gi,'_').toLowerCase();
+    document.getElementById('ret_sifre').value='';
+    document.getElementById('ret_not').value='';
+    ma('ret_modal');
+}
+function retKaydet(){
+    const id   = document.getElementById('ret_id').value;
+    const not  = document.getElementById('ret_not').value;
+    const kadi = document.getElementById('ret_kadi').value.trim();
+    const sifre= document.getElementById('ret_sifre').value;
+    post({islem:'reddet',id,not,kullanici_adi:kadi,sifre}).then(r=>{
+        if(r.hata){mesajGoster(r.hata,false);return;}
+        mesajGoster(r.basari,true);mk('ret_modal');setTimeout(()=>location.reload(),1500);
+    });
+}
+function silTalep(id){
+    if(!confirm('Bu talep silinecek. Emin misiniz?'))return;
+    post({islem:'sil',id}).then(r=>{
+        if(r.hata){mesajGoster(r.hata,false);return;}
+        document.getElementById('kart_'+id)?.remove();mesajGoster(r.basari,true);
+    });
+}
+</script>
+</body>
+</html>
+
